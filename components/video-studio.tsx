@@ -57,6 +57,12 @@ const styles = stylex.create({
   samplePrompt: { textAlign: 'left', color: 'var(--color-text-secondary)', borderWidth: 0, backgroundColor: 'transparent', padding: 0, fontSize: 12, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: 'var(--color-border)', textUnderlineOffset: 3 },
 })
 
+function formatTimecode(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
 const examplePrompts = [
   'Turn this into a warm, cinematic travel film with a title card.',
   'Make it feel like a quiet luxury campaign. Add a bold opening title.',
@@ -99,7 +105,7 @@ export function VideoStudio() {
   }
 
   async function renderVideo() {
-    if (!file || !videoUrl || !prompt.trim()) return
+    if (!file || !videoUrl || !prompt.trim() || duration < 1) return
     setError('')
     setRendering(true)
     setProgress(0)
@@ -183,22 +189,23 @@ export function VideoStudio() {
               <VStack gap={2}>
                 <Text {...stylex.props(styles.fieldLabel)}>Clip length</Text>
                 <div {...stylex.props(styles.durationRow)}>{[5, 10, 15].map((seconds) => <button key={seconds} type="button" aria-pressed={!customDuration && duration === seconds} {...stylex.props(styles.durationButton, !customDuration && duration === seconds && styles.durationSelected)} onClick={() => { setDuration(seconds); setCustomDuration(false) }}>{seconds} sec</button>)}<button type="button" aria-pressed={customDuration} {...stylex.props(styles.durationButton, customDuration && styles.durationSelected)} onClick={() => setCustomDuration(true)}>Custom</button></div>
-                {customDuration && <label {...stylex.props(styles.fieldLabel)} htmlFor="custom-duration">Custom length (1–60 seconds)<input id="custom-duration" type="number" min={1} max={60} step={1} value={duration} {...stylex.props(styles.customDurationInput)} onChange={(event) => { const value = Number(event.currentTarget.value); if (Number.isInteger(value) && value >= 1 && value <= 60) setDuration(value) }} /></label>}
+                {customDuration && <label {...stylex.props(styles.fieldLabel)} htmlFor="custom-duration">Custom length (0–60 seconds)<input id="custom-duration" type="number" min={0} max={60} step={1} value={duration} {...stylex.props(styles.customDurationInput)} onChange={(event) => { const value = Number(event.currentTarget.value); if (Number.isInteger(value) && value >= 0 && value <= 60) setDuration(value) }} /></label>}
+                {customDuration && duration === 0 && <Text color="secondary" aria-live="polite">Choose at least 1 second to preview and render.</Text>}
               </VStack>
               <VStack gap={3}>
-                <button type="button" disabled={!file || !prompt.trim() || rendering} {...stylex.props(styles.renderButton)} onClick={renderVideo}>{rendering ? `Rendering · ${progress}%` : outputUrl ? 'Render again' : 'Create my video'}</button>
+                <button type="button" disabled={!file || !prompt.trim() || rendering || duration < 1} {...stylex.props(styles.renderButton)} onClick={renderVideo}>{rendering ? `Rendering · ${progress}%` : outputUrl ? 'Render again' : 'Create my video'}</button>
                 <Text color="secondary" justify="center">Rendered privately in your browser with Remotion</Text>
                 {error && <div role="alert" {...stylex.props(styles.message)}>{error}</div>}
               </VStack>
             </VStack>
             <VStack gap={4} xstyle={styles.previewColumn}>
-              <HStack justify="between" vAlign="center" xstyle={styles.previewTop}><VStack gap={1}><Heading level={2}>Canvas</Heading><Text color="secondary">Your composition, as it comes together</Text></VStack><Badge label={outputUrl ? 'READY TO DOWNLOAD' : file ? 'LIVE PREVIEW' : 'WAITING FOR CLIP'} /></HStack>
+              <HStack justify="between" vAlign="center" xstyle={styles.previewTop}><VStack gap={1}><Heading level={2}>Canvas</Heading><Text color="secondary">Your composition, as it comes together</Text></VStack><Badge label={outputUrl ? 'READY TO DOWNLOAD' : file && duration > 0 ? 'LIVE PREVIEW' : duration === 0 ? 'LENGTH REQUIRED' : 'WAITING FOR CLIP'} /></HStack>
               <div {...stylex.props(styles.previewStage)}>
-                {file && videoUrl ? <><span {...stylex.props(styles.miniBadge)}>{aspect === 'portrait' ? '9:16' : aspect === 'square' ? '1:1' : '16:9'} <span aria-hidden="true">·</span> {treatment}</span><RemotionPreviewPlayer videoSrc={videoUrl} prompt={prompt || 'A moment, reimagined'} treatment={treatment} durationInFrames={duration * fps} fps={fps} width={dimensions.width} height={dimensions.height} /></> : <div {...stylex.props(styles.emptyPreview)}><span {...stylex.props(styles.emptyIcon)}><PlayIcon width={24} height={24} /></span><Text weight="semibold">Your preview lives here</Text><Text color="secondary">Upload a clip to see your Remotion composition in real time.</Text></div>}
+                {file && videoUrl && duration > 0 ? <><span {...stylex.props(styles.miniBadge)}>{aspect === 'portrait' ? '9:16' : aspect === 'square' ? '1:1' : '16:9'} <span aria-hidden="true">·</span> {treatment}</span><RemotionPreviewPlayer videoSrc={videoUrl} prompt={prompt || 'A moment, reimagined'} treatment={treatment} durationInFrames={duration * fps} fps={fps} width={dimensions.width} height={dimensions.height} /></> : <div {...stylex.props(styles.emptyPreview)}><span {...stylex.props(styles.emptyIcon)}><PlayIcon width={24} height={24} /></span><Text weight="semibold">{duration === 0 ? 'Set a clip length above zero' : 'Your preview lives here'}</Text><Text color="secondary">{duration === 0 ? 'A 0-second clip cannot be previewed or rendered.' : 'Upload a clip to see your Remotion composition in real time.'}</Text></div>}
               </div>
               <div {...stylex.props(styles.timeline)}>
-                <HStack justify="between" vAlign="center" style={{ marginBottom: 12 }}><Text weight="semibold">Timeline</Text><Text color="secondary">{file ? `00:00 — 00:${String(duration).padStart(2, '0')}` : 'No clips yet'}</Text></HStack>
-                <div {...stylex.props(styles.timelineTrack)}><Text color="secondary">00:00</Text><div {...stylex.props(styles.timelineThumb)} /><Text color="secondary">00:{String(duration).padStart(2, '0')}</Text></div>
+                <HStack justify="between" vAlign="center" style={{ marginBottom: 12 }}><Text weight="semibold">Timeline</Text><Text color="secondary">{file ? `00:00 — ${formatTimecode(duration)}` : 'No clips yet'}</Text></HStack>
+                <div {...stylex.props(styles.timelineTrack)}><Text color="secondary">00:00</Text><div {...stylex.props(styles.timelineThumb)} /><Text color="secondary">{formatTimecode(duration)}</Text></div>
                 <HStack gap={2} vAlign="center" style={{ marginTop: 12 }}><PlusIcon width={14} height={14} color="#a49ea2" /><Text color="secondary">Your prompt becomes a title treatment in the composition</Text></HStack>
               </div>
               {outputUrl && <div {...stylex.props(styles.outputBar)}><HStack justify="between" vAlign="center"><VStack gap={1}><Text weight="semibold">Your video is ready</Text><Text color="secondary">MP4 · {aspect === 'portrait' ? '720 × 1280' : aspect === 'square' ? '720 × 720' : '1280 × 720'}</Text></VStack><a href={outputUrl} download="scenecraft-video.mp4" {...stylex.props(styles.outputLink)}><ArrowDownTrayIcon width={17} height={17} /> Download</a></HStack></div>}
