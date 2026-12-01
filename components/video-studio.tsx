@@ -37,6 +37,7 @@ const styles = stylex.create({
   durationRow: { display: 'flex', gap: 8 },
   durationButton: { flex: 1, borderRadius: 9, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', paddingBlock: 10, color: 'var(--color-text-secondary)', backgroundColor: 'transparent', cursor: 'pointer', fontSize: 13 },
   durationSelected: { borderColor: 'var(--color-border-orange)', color: 'var(--color-background-orange)', backgroundColor: 'var(--color-background-muted)' },
+  customDurationInput: { width: '100%', borderRadius: 9, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', padding: '10px 12px', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-background-surface)', fontSize: 14, outlineStyle: 'none', ':focus': { borderColor: 'var(--color-border-orange)' } },
   renderButton: { width: '100%', backgroundColor: 'var(--color-background-orange)', color: 'var(--color-on-light)', borderWidth: 0, borderRadius: 12, paddingBlock: 14, fontWeight: 700, cursor: 'pointer', fontSize: 15, ':hover': { backgroundColor: 'var(--color-border-orange)' }, ':disabled': { opacity: 0.55, cursor: 'not-allowed' } },
   message: { borderRadius: 10, backgroundColor: 'var(--color-background-muted)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', padding: 12, color: 'var(--color-text-primary)', lineHeight: 1.5 },
   previewColumn: { gap: 14, minWidth: 0 },
@@ -66,6 +67,7 @@ export function VideoStudio() {
   const [file, setFile] = useState<File | null>(null)
   const [prompt, setPrompt] = useState('')
   const [duration, setDuration] = useState(10)
+  const [customDuration, setCustomDuration] = useState(false)
   const [aspect, setAspect] = useState<'landscape' | 'portrait' | 'square'>('landscape')
   const [treatment, setTreatment] = useState<VideoCompositionProps['treatment']>('cinematic')
   const [rendering, setRendering] = useState(false)
@@ -180,7 +182,8 @@ export function VideoStudio() {
               </HStack>
               <VStack gap={2}>
                 <Text {...stylex.props(styles.fieldLabel)}>Clip length</Text>
-                <div {...stylex.props(styles.durationRow)}>{[5, 10, 15].map((seconds) => <button key={seconds} type="button" aria-pressed={duration === seconds} {...stylex.props(styles.durationButton, duration === seconds && styles.durationSelected)} onClick={() => setDuration(seconds)}>{seconds} sec</button>)}</div>
+                <div {...stylex.props(styles.durationRow)}>{[5, 10, 15].map((seconds) => <button key={seconds} type="button" aria-pressed={!customDuration && duration === seconds} {...stylex.props(styles.durationButton, !customDuration && duration === seconds && styles.durationSelected)} onClick={() => { setDuration(seconds); setCustomDuration(false) }}>{seconds} sec</button>)}<button type="button" aria-pressed={customDuration} {...stylex.props(styles.durationButton, customDuration && styles.durationSelected)} onClick={() => setCustomDuration(true)}>Custom</button></div>
+                {customDuration && <label {...stylex.props(styles.fieldLabel)} htmlFor="custom-duration">Custom length (1–60 seconds)<input id="custom-duration" type="number" min={1} max={60} step={1} value={duration} {...stylex.props(styles.customDurationInput)} onChange={(event) => { const value = Number(event.currentTarget.value); if (Number.isInteger(value) && value >= 1 && value <= 60) setDuration(value) }} /></label>}
               </VStack>
               <VStack gap={3}>
                 <button type="button" disabled={!file || !prompt.trim() || rendering} {...stylex.props(styles.renderButton)} onClick={renderVideo}>{rendering ? `Rendering · ${progress}%` : outputUrl ? 'Render again' : 'Create my video'}</button>
